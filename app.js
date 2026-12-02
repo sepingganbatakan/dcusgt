@@ -4080,6 +4080,63 @@ function collectCheckup() {
   };
 }
 
+function updateCheckupReadinessWarning(payload) {
+  const warning = document.querySelector("#checkup-readiness-warning");
+  const list = document.querySelector("#checkup-readiness-warning-list");
+  const triggers = [];
+  const sleepHours = Number(payload.sleep_hours);
+  const temperature = Number(payload.temperature_c);
+  const systolic = Number(payload.systolic);
+  const diastolic = Number(payload.diastolic);
+
+  if (Number.isFinite(sleepHours) && sleepHours < 3) {
+    triggers.push(`Jam tidur: ${sleepHours} jam (kurang dari 3 jam)`);
+  } else if (Number.isFinite(sleepHours) && sleepHours <= 5) {
+    triggers.push(`Jam tidur: ${sleepHours} jam (3–5 jam)`);
+  }
+  if (Number.isFinite(temperature) && temperature >= 39) {
+    triggers.push(`Suhu tubuh: ${temperature.toFixed(1)}°C (39°C atau lebih)`);
+  } else if (Number.isFinite(temperature) && temperature > 38) {
+    triggers.push(`Suhu tubuh: ${temperature.toFixed(1)}°C (lebih dari 38°C)`);
+  }
+  if (Number.isFinite(systolic) && systolic >= 160) {
+    triggers.push(`Tensi sistolik: ${systolic} mmHg (160 mmHg atau lebih)`);
+  } else if (Number.isFinite(systolic) && systolic >= 150) {
+    triggers.push(`Tensi sistolik: ${systolic} mmHg (150 mmHg atau lebih)`);
+  } else if (Number.isFinite(systolic) && systolic <= 90) {
+    triggers.push(`Tensi sistolik: ${systolic} mmHg (kurang dari 90 mmHg)`);
+  }
+  if (Number.isFinite(diastolic) && diastolic >= 110) {
+    triggers.push(`Tensi diastolik: ${diastolic} mmHg (110 mmHg atau lebih)`);
+  } else if (Number.isFinite(diastolic) && diastolic >= 100) {
+    triggers.push(`Tensi diastolik: ${diastolic} mmHg (100 mmHg atau lebih)`);
+  } else if (Number.isFinite(diastolic) && diastolic <= 70) {
+    triggers.push(`Tensi diastolik: ${diastolic} mmHg (kurang dari 70 mmHg)`);
+  }
+  const symptomTriggerLabels = {
+    breathing_difficulty: "Sesak napas",
+    chest_pain: "Nyeri dada",
+    fainting: "Pingsan / hampir pingsan",
+    flu_cough: "Flu / Batuk",
+    dizziness: "Pusing",
+    muscle_pain: "Nyeri otot",
+    alcohol_consumption_24h: "Konsumsi alkohol dalam 24 jam terakhir",
+    medication_consumption_24h: "Konsumsi obat-obatan yang menyebabkan kantuk dalam 24 jam terakhir"
+  };
+  for (const [key, label] of Object.entries(symptomTriggerLabels)) {
+    if (payload.symptoms?.[key]) {
+      triggers.push(`Isian: ${label} — Ya`);
+    }
+  }
+
+  list.replaceChildren(...triggers.map((trigger) => {
+    const item = document.createElement("li");
+    item.textContent = trigger;
+    return item;
+  }));
+  warning.classList.toggle("hidden", triggers.length === 0);
+}
+
 function formatWhatsAppAbnormalValue(value, isAbnormal) {
   return isAbnormal ? `*${value}*` : value;
 }
@@ -4267,6 +4324,8 @@ async function submitCheckup(event) {
   }
   if (!validateSubstanceQuestions()) return;
 
+  const payload = collectCheckup();
+  updateCheckupReadinessWarning(payload);
   if (navigator.onLine) await syncCheckupLocationSetting();
   document.querySelector("#checkup-location-confirmation")
     ?.classList.toggle("hidden", !checkupLocationEnabled);
@@ -4281,7 +4340,6 @@ async function submitCheckup(event) {
   const confirmed = await confirmation;
   if (!confirmed) return;
 
-  const payload = collectCheckup();
   const button = event.submitter
     ?? document.querySelector(measurementProviderEnabled ? "#submit-checkup-final" : "#submit-checkup");
   setBusy(button, true, "Menyimpan…");
